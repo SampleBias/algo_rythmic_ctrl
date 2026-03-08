@@ -22,48 +22,100 @@ impl ValidationResult {
 }
 
 const KNOWN_FUNCTIONS: &[&str] = &[
+    // Sound & pitch
     "note", "n", "s", "sound", "bank", "freq", "midinote",
     "gain", "velocity", "amp", "pan", "orbit", "channel",
+    // Filters & effects
     "lpf", "hpf", "bpf", "cutoff", "resonance", "vowel",
+    "lpenv", "lps", "lpd",
     "delay", "delaytime", "delayfeedback", "room", "size", "roomsize",
-    "speed", "begin", "end", "loop", "loopBegin", "loopEnd", "cut",
+    "speed", "begin", "end", "loop", "loopAt", "loopBegin", "loopEnd", "cut",
     "attack", "decay", "sustain", "release", "adsr",
-    "crush", "coarse", "shape", "distort",
-    "fast", "slow", "rev", "reverse", "palindrome",
+    "crush", "coarse", "shape", "distort", "fm",
+    // Time & rhythm
+    "fast", "slow", "rev", "reverse", "palindrome", "hurry",
+    "ply", "iter", "chunk", "chunksOf",
+    "press", "pressBy",
+    // Pattern transforms
     "every", "when", "while", "firstOf", "lastOf",
     "jux", "juxBy", "sometimes", "often", "rarely", "almostNever", "almostAlways",
-    "stack", "cat", "sequence", "fastcat", "slowcat", "randcat", "timecat",
+    "sometimesBy",
+    "stack", "cat", "seq", "sequence", "fastcat", "slowcat", "randcat", "timecat", "stepcat",
+    "arrange", "polymeter", "polymeterSteps",
     "struct", "mask", "euclid", "euclidLegato",
     "off", "add", "sub", "mul", "div", "mod", "range",
-    "ply", "striate", "chop", "slice", "splice",
+    "striate", "chop", "slice", "splice", "fit",
     "degradeBy", "degrade", "undegrade",
+    "superimpose", "layer", "inhabit",
     "legato", "clip", "color", "cpm", "samples",
     "scale", "scaleTranspose", "transpose",
-    "press", "pressBy", "hurry",
-    "chunk", "chunksOf",
-    "layer", "superimpose", "inhabit",
+    // Visualization
     "pianoroll", "scope", "meter",
-    "iter", "repeat",
-    "ribbon",
-    "setcps", "cps",
-    "silence",
+    "_pianoroll", "_scope", "_meter",
+    // Misc
+    "repeat", "ribbon",
+    "setcps", "cps", "setcpm", "setCpm",
+    "silence", "run", "binary", "binaryN",
     "squiz", "waveloss",
     "stut", "echo",
     "log",
+    "register",
+    // Sidechain / duck
+    "duck", "duckdepth", "duckattack",
+    // Samples
+    "loopAt",
 ];
 
 pub fn check(code: &str) -> ValidationResult {
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
 
-    check_balanced_delimiters(code, &mut errors);
-    check_string_quotes(code, &mut errors);
-    check_chaining(code, &mut warnings);
-    check_known_functions(code, &mut warnings);
-    check_mini_notation(code, &mut errors);
-    check_repl_compat(code, &mut errors);
+    let cleaned = strip_comments(code);
+
+    check_balanced_delimiters(&cleaned, &mut errors);
+    check_string_quotes(&cleaned, &mut errors);
+    check_chaining(&cleaned, &mut warnings);
+    check_known_functions(&cleaned, &mut warnings);
+    check_mini_notation(&cleaned, &mut errors);
+    check_repl_compat(&cleaned, &mut errors);
 
     ValidationResult { errors, warnings }
+}
+
+/// Strip `//` line comments outside of strings so they don't interfere with checks.
+fn strip_comments(code: &str) -> String {
+    let mut result = String::with_capacity(code.len());
+    for line in code.lines() {
+        let cleaned = strip_line_comment(line);
+        result.push_str(cleaned);
+        result.push('\n');
+    }
+    result
+}
+
+fn strip_line_comment(line: &str) -> &str {
+    let mut in_string = false;
+    let mut string_char = '"';
+    let mut prev = '\0';
+    let bytes = line.as_bytes();
+
+    let mut i = 0;
+    while i < bytes.len() {
+        let ch = bytes[i] as char;
+        if in_string {
+            if ch == string_char && prev != '\\' {
+                in_string = false;
+            }
+        } else if ch == '"' || ch == '\'' {
+            in_string = true;
+            string_char = ch;
+        } else if ch == '/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            return &line[..i];
+        }
+        prev = ch;
+        i += 1;
+    }
+    line
 }
 
 fn check_balanced_delimiters(code: &str, errors: &mut Vec<String>) {
@@ -135,8 +187,14 @@ fn check_chaining(code: &str, warnings: &mut Vec<String>) {
     if code.contains("..") {
         warnings.push("Found '..' which may be a double-dot typo in method chain".into());
     }
-    if code.trim_end().ends_with('.') {
-        warnings.push("Code ends with a trailing dot — incomplete chain?".into());
+    let last_code_line = code
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty());
+    if let Some(line) = last_code_line {
+        if line.trim_end().ends_with('.') {
+            warnings.push("Code ends with a trailing dot — incomplete chain?".into());
+        }
     }
     if code.contains(".()") {
         warnings.push("Found '.()' — empty method call in chain".into());
@@ -146,7 +204,10 @@ fn check_chaining(code: &str, warnings: &mut Vec<String>) {
 fn check_known_functions(code: &str, warnings: &mut Vec<String>) {
     let call_names: Vec<&str> = extract_function_calls(code);
     for name in call_names {
-        if !KNOWN_FUNCTIONS.contains(&name) && !name.starts_with('$') {
+        if !KNOWN_FUNCTIONS.contains(&name)
+            && !name.starts_with('$')
+            && !name.starts_with('_')
+        {
             warnings.push(format!(
                 "Unknown function '{}' — not in strudel.cc whitelist",
                 name
@@ -187,8 +248,8 @@ fn extract_function_calls(code: &str) -> Vec<&str> {
             let end = i;
             let mut start = i - 1;
             while start > 0
-                && (bytes[start] as char).is_alphanumeric()
-                || (bytes[start] as char) == '_'
+                && ((bytes[start] as char).is_alphanumeric()
+                    || (bytes[start] as char) == '_')
             {
                 if start == 0 {
                     break;
@@ -288,6 +349,8 @@ fn validate_mini_notation_content(content: &str, errors: &mut Vec<String>) {
 }
 
 fn check_repl_compat(code: &str, errors: &mut Vec<String>) {
+    let uses_pattern_slots = code.lines().any(|l| l.trim().starts_with("$:"));
+
     for line in code.lines() {
         let trimmed = line.trim();
 
@@ -296,68 +359,46 @@ fn check_repl_compat(code: &str, errors: &mut Vec<String>) {
             || trimmed.starts_with("var ")
         {
             errors.push(format!(
-                "Variable declaration '{}' — strudel REPL needs a single expression, not statements",
+                "Variable declaration '{}' — use `$:` pattern slots or `stack()` instead",
                 truncate(trimmed, 40)
             ));
         }
     }
 
-    let has_assignment = code.lines().any(|line| {
-        let t = line.trim();
-        if let Some(eq_pos) = t.find('=') {
-            if eq_pos == 0 {
+    if !uses_pattern_slots {
+        let has_bare_assignment = code.lines().any(|line| {
+            let t = line.trim();
+            if t.starts_with("$:") || t.starts_with("//") || t.is_empty() {
                 return false;
             }
-            let before = t[..eq_pos].trim_end();
-            let after_char = t.as_bytes().get(eq_pos + 1).map(|&b| b as char);
-            if after_char == Some('=') || after_char == Some('>') {
-                return false;
+            if let Some(eq_pos) = t.find('=') {
+                if eq_pos == 0 {
+                    return false;
+                }
+                let before = t[..eq_pos].trim_end();
+                let after_char = t.as_bytes().get(eq_pos + 1).map(|&b| b as char);
+                if after_char == Some('=') || after_char == Some('>') {
+                    return false;
+                }
+                if before.ends_with('!') || before.ends_with('<') || before.ends_with('>') {
+                    return false;
+                }
+                let lhs = before.trim();
+                if !lhs.is_empty()
+                    && lhs.chars().all(|c| c.is_alphanumeric() || c == '_')
+                    && lhs.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+                {
+                    return true;
+                }
             }
-            if before.ends_with('!') || before.ends_with('<') || before.ends_with('>') {
-                return false;
-            }
-            let lhs = before.trim();
-            if !lhs.is_empty()
-                && lhs.chars().all(|c| c.is_alphanumeric() || c == '_')
-                && lhs.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
-            {
-                return true;
-            }
-        }
-        false
-    });
+            false
+        });
 
-    if has_assignment {
-        errors.push(
-            "Variable assignment found — strudel REPL needs a single expression, use stack() to combine patterns inline".into()
-        );
-    }
-
-    let mut in_string = false;
-    let mut string_char = '"';
-    let mut prev = '\0';
-    for ch in code.chars() {
-        if in_string {
-            if ch == string_char && prev != '\\' {
-                in_string = false;
-            }
-            prev = ch;
-            continue;
+        if has_bare_assignment {
+            errors.push(
+                "Variable assignment found — use `$:` pattern slots or `stack()` instead".into()
+            );
         }
-        match ch {
-            '"' | '\'' => {
-                in_string = true;
-                string_char = ch;
-            }
-            ';' => {
-                errors.push(
-                    "Semicolon found — strudel REPL expects one continuous expression, not multiple statements".into()
-                );
-                return;
-            }
-            _ => {}
-        }
-        prev = ch;
     }
 }
 
@@ -374,9 +415,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn valid_code_passes() {
+    fn valid_single_expression() {
         let r = check(r#"note("c3 eb3 g3").s("sawtooth").lpf(800)"#);
         assert!(r.is_ok());
+    }
+
+    #[test]
+    fn valid_stack_expression() {
+        let r = check(r#"stack(s("bd!4").gain(0.8), s("~ cp ~ cp").gain(0.4))"#);
+        assert!(r.is_ok());
+    }
+
+    #[test]
+    fn valid_pattern_slots() {
+        let code = r#"$: s("bd!4").gain(0.8)
+$: s("~ cp ~ cp").gain(0.4)
+$: s("hh*8").gain("0.3 0.6 0.4 0.7")"#;
+        let r = check(code);
+        assert!(r.is_ok(), "errors: {:?}", r.errors);
+    }
+
+    #[test]
+    fn valid_pattern_slots_with_comments() {
+        let code = r#"// kick pattern
+$: s("bd!4").gain(0.8)
+// snare
+$: s("~ cp ~ cp").gain(0.4)"#;
+        let r = check(code);
+        assert!(r.is_ok(), "errors: {:?}", r.errors);
+    }
+
+    #[test]
+    fn valid_setcpm_with_pattern_slots() {
+        let code = r#"setcpm(140/4)
+$: s("bd!4")
+$: s("~ cp ~ cp")"#;
+        let r = check(code);
+        assert!(r.is_ok(), "errors: {:?}", r.errors);
     }
 
     #[test]
@@ -410,14 +485,26 @@ mod tests {
     }
 
     #[test]
-    fn rejects_semicolons() {
-        let r = check(r#"s("808").note("c2"); s("piano").note("e3")"#);
-        assert!(!r.is_ok());
-    }
-
-    #[test]
     fn allows_arrow_functions() {
         let r = check(r#"s("bd sd").every(3, x => x.fast(2))"#);
         assert!(r.is_ok());
+    }
+
+    #[test]
+    fn allows_arrow_in_off() {
+        let r = check(r#"n("0 1 2 3").off(1/8, x => x.add(7))"#);
+        assert!(r.is_ok());
+    }
+
+    #[test]
+    fn valid_switch_angel_style() {
+        let code = r#"setcpm(136/4)
+// main melody
+$: n("<0 4 0 9 7>*16").scale("g:minor")
+  .octave(3).s("sawtooth")
+// kick
+$: s("bd!4")"#;
+        let r = check(code);
+        assert!(r.is_ok(), "errors: {:?}", r.errors);
     }
 }
