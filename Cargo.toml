@@ -3,6 +3,10 @@ name = "algo_rythmic_ctrl"
 version = "0.1.0"
 edition = "2021"
 description = "Live coding assistant for strudel.cc algorave performances"
+license = "MIT"
+repository = "https://github.com/SampleBias/algo_rythmic_ctrl"
+keywords = ["strudel", "algorave", "live-coding", "music", "cli"]
+categories = ["command-line-utilities", "multimedia::audio"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

@@ -2,6 +2,8 @@
 
 Live coding assistant for [strudel.cc](https://strudel.cc) algorave performances, powered by Groq's compound AI model.
 
+**License:** MIT
+
 ## What it does
 
 - **Generate** strudel.cc patterns from natural language descriptions
@@ -67,6 +69,18 @@ algo_rythmic_ctrl update --code 'note("c3 eb3").s("piano")' "add reverb and make
 algo_rythmic_ctrl --set ./my_set/ generate "variation on track 3"
 ```
 
+## Installation
+
+```bash
+git clone https://github.com/SampleBias/algo_rythmic_ctrl.git
+cd algo_rythmic_ctrl
+cp .env.example .env
+# Edit .env and add your GROQ_API_KEY
+cargo build --release
+```
+
+The binary will be at `target/release/algo_rythmic_ctrl`.
+
 ## License
 
-MIT
+MIT License — see [LICENSE](LICENSE) for details.
