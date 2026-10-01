@@ -13,7 +13,12 @@ pub struct Args {
     pub set: Option<PathBuf>,
 
     /// Groq model to use
-    #[arg(long, default_value = "groq/compound", global = true)]
+    #[arg(
+        long,
+        env = "GROQ_MODEL",
+        default_value = "openai/gpt-oss-120b",
+        global = true
+    )]
     pub model: String,
 
     #[command(subcommand)]
@@ -22,6 +27,12 @@ pub struct Args {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Open a Strudel window and automatically apply musical directions (default)
+    Live(LiveArgs),
+
+    /// Original text-only interactive assistant
+    Chat,
+
     /// Generate a new strudel.cc pattern from a description
     Generate {
         /// Natural language description of the pattern
@@ -49,4 +60,27 @@ pub enum Command {
         /// Description of the changes to make
         description: String,
     },
+}
+
+#[derive(clap::Args, Default)]
+pub struct LiveArgs {
+    /// Load and play a Strudel file immediately
+    #[arg(long, short = 'f')]
+    pub file: Option<PathBuf>,
+
+    /// Chromium/Chrome executable (otherwise use Playwright or detected Chromium)
+    #[arg(long, env = "ALGO_BROWSER_EXECUTABLE")]
+    pub browser: Option<PathBuf>,
+
+    /// Disable code previews while the model is streaming
+    #[arg(long)]
+    pub no_preview: bool,
+
+    /// Disable optional Jev musical focus decisions
+    #[arg(long)]
+    pub no_jev: bool,
+
+    /// Run a muted browser without a window, for integration checks
+    #[arg(long, hide = true)]
+    pub headless: bool,
 }

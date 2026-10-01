@@ -23,45 +23,150 @@ impl ValidationResult {
 
 const KNOWN_FUNCTIONS: &[&str] = &[
     // Sound & pitch
-    "note", "n", "s", "sound", "bank", "freq", "midinote",
-    "gain", "velocity", "amp", "pan", "orbit", "channel",
+    "note",
+    "n",
+    "s",
+    "sound",
+    "bank",
+    "freq",
+    "midinote",
+    "gain",
+    "velocity",
+    "amp",
+    "pan",
+    "orbit",
+    "channel",
     // Filters & effects
-    "lpf", "hpf", "bpf", "cutoff", "resonance", "vowel",
-    "lpenv", "lps", "lpd",
-    "delay", "delaytime", "delayfeedback", "room", "size", "roomsize",
-    "speed", "begin", "end", "loop", "loopAt", "loopBegin", "loopEnd", "cut",
-    "attack", "decay", "sustain", "release", "adsr",
-    "crush", "coarse", "shape", "distort", "fm",
+    "lpf",
+    "hpf",
+    "bpf",
+    "cutoff",
+    "resonance",
+    "vowel",
+    "lpenv",
+    "lps",
+    "lpd",
+    "delay",
+    "delaytime",
+    "delayfeedback",
+    "room",
+    "size",
+    "roomsize",
+    "speed",
+    "begin",
+    "end",
+    "loop",
+    "loopAt",
+    "loopBegin",
+    "loopEnd",
+    "cut",
+    "attack",
+    "decay",
+    "sustain",
+    "release",
+    "adsr",
+    "crush",
+    "coarse",
+    "shape",
+    "distort",
+    "fm",
     // Time & rhythm
-    "fast", "slow", "rev", "reverse", "palindrome", "hurry",
-    "ply", "iter", "chunk", "chunksOf",
-    "press", "pressBy",
+    "fast",
+    "slow",
+    "rev",
+    "reverse",
+    "palindrome",
+    "hurry",
+    "ply",
+    "iter",
+    "chunk",
+    "chunksOf",
+    "press",
+    "pressBy",
     // Pattern transforms
-    "every", "when", "while", "firstOf", "lastOf",
-    "jux", "juxBy", "sometimes", "often", "rarely", "almostNever", "almostAlways",
+    "every",
+    "when",
+    "while",
+    "firstOf",
+    "lastOf",
+    "jux",
+    "juxBy",
+    "sometimes",
+    "often",
+    "rarely",
+    "almostNever",
+    "almostAlways",
     "sometimesBy",
-    "stack", "cat", "seq", "sequence", "fastcat", "slowcat", "randcat", "timecat", "stepcat",
-    "arrange", "polymeter", "polymeterSteps",
-    "struct", "mask", "euclid", "euclidLegato",
-    "off", "add", "sub", "mul", "div", "mod", "range",
-    "striate", "chop", "slice", "splice", "fit",
-    "degradeBy", "degrade", "undegrade",
-    "superimpose", "layer", "inhabit",
-    "legato", "clip", "color", "cpm", "samples",
-    "scale", "scaleTranspose", "transpose",
+    "stack",
+    "cat",
+    "seq",
+    "sequence",
+    "fastcat",
+    "slowcat",
+    "randcat",
+    "timecat",
+    "stepcat",
+    "arrange",
+    "polymeter",
+    "polymeterSteps",
+    "struct",
+    "mask",
+    "euclid",
+    "euclidLegato",
+    "off",
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "mod",
+    "range",
+    "striate",
+    "chop",
+    "slice",
+    "splice",
+    "fit",
+    "degradeBy",
+    "degrade",
+    "undegrade",
+    "superimpose",
+    "layer",
+    "inhabit",
+    "legato",
+    "clip",
+    "color",
+    "cpm",
+    "samples",
+    "scale",
+    "scaleTranspose",
+    "transpose",
     // Visualization
-    "pianoroll", "scope", "meter",
-    "_pianoroll", "_scope", "_meter",
+    "pianoroll",
+    "scope",
+    "meter",
+    "_pianoroll",
+    "_scope",
+    "_meter",
     // Misc
-    "repeat", "ribbon",
-    "setcps", "cps", "setcpm", "setCpm",
-    "silence", "run", "binary", "binaryN",
-    "squiz", "waveloss",
-    "stut", "echo",
+    "repeat",
+    "ribbon",
+    "setcps",
+    "cps",
+    "setcpm",
+    "setCpm",
+    "silence",
+    "run",
+    "binary",
+    "binaryN",
+    "squiz",
+    "waveloss",
+    "stut",
+    "echo",
     "log",
     "register",
     // Sidechain / duck
-    "duck", "duckdepth", "duckattack",
+    "duck",
+    "duckdepth",
+    "duckattack",
     // Samples
     "loopAt",
 ];
@@ -187,10 +292,7 @@ fn check_chaining(code: &str, warnings: &mut Vec<String>) {
     if code.contains("..") {
         warnings.push("Found '..' which may be a double-dot typo in method chain".into());
     }
-    let last_code_line = code
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty());
+    let last_code_line = code.lines().rev().find(|l| !l.trim().is_empty());
     if let Some(line) = last_code_line {
         if line.trim_end().ends_with('.') {
             warnings.push("Code ends with a trailing dot — incomplete chain?".into());
@@ -204,10 +306,7 @@ fn check_chaining(code: &str, warnings: &mut Vec<String>) {
 fn check_known_functions(code: &str, warnings: &mut Vec<String>) {
     let call_names: Vec<&str> = extract_function_calls(code);
     for name in call_names {
-        if !KNOWN_FUNCTIONS.contains(&name)
-            && !name.starts_with('$')
-            && !name.starts_with('_')
-        {
+        if !KNOWN_FUNCTIONS.contains(&name) && !name.starts_with('$') && !name.starts_with('_') {
             warnings.push(format!(
                 "Unknown function '{}' — not in strudel.cc whitelist",
                 name
@@ -248,8 +347,7 @@ fn extract_function_calls(code: &str) -> Vec<&str> {
             let end = i;
             let mut start = i - 1;
             while start > 0
-                && ((bytes[start] as char).is_alphanumeric()
-                    || (bytes[start] as char) == '_')
+                && ((bytes[start] as char).is_alphanumeric() || (bytes[start] as char) == '_')
             {
                 if start == 0 {
                     break;
@@ -263,7 +361,10 @@ fn extract_function_calls(code: &str) -> Vec<&str> {
                 let name = &code[start..end];
                 if !name.is_empty()
                     && name.chars().all(|c| c.is_alphanumeric() || c == '_')
-                    && name.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+                    && name
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_alphabetic() || c == '_')
                 {
                     results.push(name);
                 }
@@ -386,7 +487,10 @@ fn check_repl_compat(code: &str, errors: &mut Vec<String>) {
                 let lhs = before.trim();
                 if !lhs.is_empty()
                     && lhs.chars().all(|c| c.is_alphanumeric() || c == '_')
-                    && lhs.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+                    && lhs
+                        .chars()
+                        .next()
+                        .is_some_and(|c| c.is_alphabetic() || c == '_')
                 {
                     return true;
                 }
@@ -396,7 +500,7 @@ fn check_repl_compat(code: &str, errors: &mut Vec<String>) {
 
         if has_bare_assignment {
             errors.push(
-                "Variable assignment found — use `$:` pattern slots or `stack()` instead".into()
+                "Variable assignment found — use `$:` pattern slots or `stack()` instead".into(),
             );
         }
     }
@@ -406,7 +510,7 @@ fn truncate(s: &str, max: usize) -> String {
     if s.len() <= max {
         s.to_string()
     } else {
-        format!("{}...", &s[..max])
+        format!("{}...", s.chars().take(max).collect::<String>())
     }
 }
 

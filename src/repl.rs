@@ -38,8 +38,7 @@ pub async fn run(
                 let _ = rl.add_history_entry(trimmed);
 
                 if let Some(cmd) = trimmed.strip_prefix(':') {
-                    let handled =
-                        handle_command(cmd, client, kb, &mut last_code).await;
+                    let handled = handle_command(cmd, client, kb, &mut last_code).await;
                     if handled.is_break() {
                         break;
                     }
@@ -98,7 +97,10 @@ async fn handle_command(
                 args.to_string()
             };
             if code_to_fix.is_empty() {
-                eprintln!("{}", "Usage: :fix <code> (or generate/paste code first)".yellow());
+                eprintln!(
+                    "{}",
+                    "Usage: :fix <code> (or generate/paste code first)".yellow()
+                );
             } else {
                 let user_msg = prompt::build_fix_prompt(&code_to_fix);
                 send_and_process(client, &user_msg, last_code).await;
@@ -197,26 +199,22 @@ async fn handle_command(
             return CommandResult::Break;
         }
         _ => {
-            eprintln!("  {} Unknown command ':{}'  — type :help", "?".yellow(), name);
+            eprintln!(
+                "  {} Unknown command ':{}'  — type :help",
+                "?".yellow(),
+                name
+            );
         }
     }
 
     CommandResult::Continue
 }
 
-async fn handle_chat(
-    input: &str,
-    client: &mut GroqClient,
-    last_code: &mut Option<String>,
-) {
+async fn handle_chat(input: &str, client: &mut GroqClient, last_code: &mut Option<String>) {
     send_and_process(client, input, last_code).await;
 }
 
-async fn send_and_process(
-    client: &mut GroqClient,
-    user_msg: &str,
-    last_code: &mut Option<String>,
-) {
+async fn send_and_process(client: &mut GroqClient, user_msg: &str, last_code: &mut Option<String>) {
     client.push_user(user_msg.to_string());
 
     print!("{}", "  thinking...".dimmed());
@@ -353,10 +351,16 @@ fn print_response_with_highlighted_code(text: &str) {
     for line in text.lines() {
         if line.trim_start().starts_with("```") {
             if in_block {
-                println!("  {}", "└──────────────────────────────────────┘".green().dimmed());
+                println!(
+                    "  {}",
+                    "└──────────────────────────────────────┘".green().dimmed()
+                );
                 in_block = false;
             } else {
-                println!("  {}", "┌──────────── strudel.cc ─────────────┐".green().dimmed());
+                println!(
+                    "  {}",
+                    "┌──────────── strudel.cc ─────────────┐".green().dimmed()
+                );
                 in_block = true;
             }
         } else if in_block {
@@ -371,7 +375,11 @@ fn print_response_with_highlighted_code(text: &str) {
 fn build_prompt(kb: &KnowledgeBase) -> String {
     let count = kb.file_count();
     if count > 0 {
-        format!("{} {} ", "algo".bright_magenta(), format!("[{} files]>", count).dimmed())
+        format!(
+            "{} {} ",
+            "algo".bright_magenta(),
+            format!("[{} files]>", count).dimmed()
+        )
     } else {
         format!("{} ", "algo>".bright_magenta())
     }
@@ -381,32 +389,24 @@ fn print_banner(kb: &KnowledgeBase) {
     println!();
     println!(
         "  {}",
-        "╔═══════════════════════════════════════════╗"
-            .bright_magenta()
+        "╔═══════════════════════════════════════════╗".bright_magenta()
     );
     println!(
         "  {}",
-        "║       algo_rythmic_ctrl v0.1.0            ║"
-            .bright_magenta()
+        "║       algo_rythmic_ctrl v0.2.0            ║".bright_magenta()
     );
     println!(
         "  {}",
-        "║   live coding assistant for strudel.cc    ║"
-            .bright_magenta()
+        "║   live coding assistant for strudel.cc    ║".bright_magenta()
     );
     println!(
         "  {}",
-        "╚═══════════════════════════════════════════╝"
-            .bright_magenta()
+        "╚═══════════════════════════════════════════╝".bright_magenta()
     );
     println!();
     let count = kb.file_count();
     if count > 0 {
-        println!(
-            "  {} {} set file(s) loaded",
-            ">>".green(),
-            count
-        );
+        println!("  {} {} set file(s) loaded", ">>".green(), count);
     }
     println!(
         "  {} Type {} for commands, or just type to chat",
@@ -419,17 +419,53 @@ fn print_banner(kb: &KnowledgeBase) {
 fn print_help() {
     println!();
     println!("  {}", "COMMANDS".bright_white().bold());
-    println!("  {}  {}", ":gen <desc>".bright_cyan(), "Generate a new pattern".dimmed());
-    println!("  {}     {}", ":fix [code]".bright_cyan(), "Fix broken code (uses last code if omitted)".dimmed());
-    println!("  {}  {}", ":update <desc>".bright_cyan(), "Update last code with changes".dimmed());
-    println!("  {}  {}", ":validate [code]".bright_cyan(), "Check syntax locally".dimmed());
-    println!("  {}   {}", ":load <file>".bright_cyan(), "Add a file to the knowledge base".dimmed());
-    println!("  {}          {}", ":set".bright_cyan(), "List loaded set files".dimmed());
-    println!("  {}      {}", ":history".bright_cyan(), "Show conversation history".dimmed());
-    println!("  {}        {}", ":clear".bright_cyan(), "Reset conversation".dimmed());
+    println!(
+        "  {}  {}",
+        ":gen <desc>".bright_cyan(),
+        "Generate a new pattern".dimmed()
+    );
+    println!(
+        "  {}     {}",
+        ":fix [code]".bright_cyan(),
+        "Fix broken code (uses last code if omitted)".dimmed()
+    );
+    println!(
+        "  {}  {}",
+        ":update <desc>".bright_cyan(),
+        "Update last code with changes".dimmed()
+    );
+    println!(
+        "  {}  {}",
+        ":validate [code]".bright_cyan(),
+        "Check syntax locally".dimmed()
+    );
+    println!(
+        "  {}   {}",
+        ":load <file>".bright_cyan(),
+        "Add a file to the knowledge base".dimmed()
+    );
+    println!(
+        "  {}          {}",
+        ":set".bright_cyan(),
+        "List loaded set files".dimmed()
+    );
+    println!(
+        "  {}      {}",
+        ":history".bright_cyan(),
+        "Show conversation history".dimmed()
+    );
+    println!(
+        "  {}        {}",
+        ":clear".bright_cyan(),
+        "Reset conversation".dimmed()
+    );
     println!("  {}    {}", ":quit / :q".bright_cyan(), "Exit".dimmed());
     println!();
-    println!("  {} {}", "TIP:".yellow().bold(), "Bare text (no :) sends a freeform message to the AI.".dimmed());
+    println!(
+        "  {} {}",
+        "TIP:".yellow().bold(),
+        "Bare text (no :) sends a freeform message to the AI.".dimmed()
+    );
     println!();
 }
 
@@ -438,7 +474,7 @@ fn truncate_str(s: &str, max: usize) -> String {
     if first_line.len() <= max {
         first_line.to_string()
     } else {
-        format!("{}...", &first_line[..max])
+        format!("{}...", first_line.chars().take(max).collect::<String>())
     }
 }
 

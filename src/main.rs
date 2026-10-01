@@ -1,6 +1,10 @@
+mod browser;
 mod cli;
+mod code;
 mod groq;
+mod jev;
 mod knowledge;
+mod live;
 mod prompt;
 mod repl;
 mod validator;
@@ -14,6 +18,8 @@ use knowledge::{resolve_set_path, KnowledgeBase};
 
 #[tokio::main]
 async fn main() {
+    // Load before parsing so .env can also supply GROQ_MODEL and browser options.
+    let _ = dotenvy::dotenv();
     let args = Args::parse();
 
     // Validate subcommand is purely local -- no API key needed
@@ -30,9 +36,10 @@ async fn main() {
         return;
     }
 
-    let _ = dotenvy::dotenv();
+    let is_live = matches!(args.command, None | Some(Command::Live(_)));
     let api_key = match std::env::var("GROQ_API_KEY") {
         Ok(key) if !key.is_empty() => key,
+        _ if is_live => String::new(),
         _ => {
             eprintln!(
                 "{} GROQ_API_KEY not set. Add it to .env or export it in your shell.",
@@ -71,10 +78,26 @@ async fn main() {
     client.set_system_prompt(system_prompt);
 
     match args.command {
-        Some(cmd) => run_command(cmd, &mut client).await,
-        None => {
+        Some(Command::Live(options)) => {
+            if let Err(e) = live::run(&mut client, &mut kb, options).await {
+                eprintln!("{} {}", "Live session:".red().bold(), e);
+                std::process::exit(1);
+            }
+        }
+        Some(Command::Chat) => {
             if let Err(e) = repl::run(&mut client, &mut kb).await {
                 eprintln!("{} {}", "REPL Error:".red().bold(), e);
+                std::process::exit(1);
+            }
+        }
+        Some(cmd) => run_command(cmd, &mut client).await,
+        None => {
+            let options = cli::LiveArgs {
+                browser: std::env::var_os("ALGO_BROWSER_EXECUTABLE").map(Into::into),
+                ..Default::default()
+            };
+            if let Err(e) = live::run(&mut client, &mut kb, options).await {
+                eprintln!("{} {}", "Live session:".red().bold(), e);
                 std::process::exit(1);
             }
         }
@@ -83,6 +106,7 @@ async fn main() {
 
 async fn run_command(cmd: Command, client: &mut GroqClient) {
     let user_msg = match &cmd {
+        Command::Live(_) | Command::Chat => unreachable!("Interactive commands handled in main"),
         Command::Generate { description } => prompt::build_generate_prompt(description),
         Command::Fix { code } => prompt::build_fix_prompt(code),
         Command::Update { code, description } => prompt::build_update_prompt(code, description),

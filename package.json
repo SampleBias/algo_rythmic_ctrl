@@ -1,0 +1,15 @@
+{
+  "name": "algo-rythmic-browser",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Strudel browser bridge for algo_rythmic_ctrl",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "browser:install": "playwright install chromium",
+    "test": "node --test browser/*.test.mjs",
+    "test:live": "node browser/smoke.mjs",
+    "test:e2e": "cargo build && node browser/e2e.mjs"
+  },
+  "dependencies": { "playwright": "1.63.0" }
+}

@@ -1,2 +1,5 @@
 /target
 .env
+node_modules/
+.algo_rythmic_ctrl/
+.algo_rythmic_ctrl_history

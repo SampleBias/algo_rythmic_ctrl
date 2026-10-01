@@ -13,6 +13,9 @@ pub struct KnowledgeBase {
 }
 
 const VALID_EXTENSIONS: &[&str] = &["js", "strudel", "txt", "tidal"];
+const SKIP_DIRECTORIES: &[&str] = &[".git", "node_modules", "target", ".algo_rythmic_ctrl"];
+const MAX_FILE_BYTES: u64 = 65536;
+const MAX_CONTEXT_BYTES: usize = 262144;
 
 impl KnowledgeBase {
     pub fn new() -> Self {
@@ -37,19 +40,20 @@ impl KnowledgeBase {
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
-
+            if entry.file_type()?.is_symlink() {
+                continue;
+            }
             if path.is_dir() {
+                if path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| SKIP_DIRECTORIES.contains(&n))
+                {
+                    continue;
+                }
                 self.scan_recursive(&path, count)?;
             } else if is_valid_file(&path) {
-                let contents = fs::read_to_string(&path)?;
-                self.files.push(SetFile {
-                    filename: path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                    contents,
-                });
+                self.load_file(&path)?;
                 *count += 1;
             }
         }
@@ -60,7 +64,19 @@ impl KnowledgeBase {
         if !path.is_file() {
             return Err(format!("'{}' is not a file", path.display()).into());
         }
+        if fs::metadata(path)?.len() > MAX_FILE_BYTES {
+            return Err(format!(
+                "Reference '{}' is over 64 KiB; choose a smaller set file.",
+                path.display()
+            )
+            .into());
+        }
         let contents = fs::read_to_string(path)?;
+        if contents.len() + self.files.iter().map(|f| f.contents.len()).sum::<usize>()
+            > MAX_CONTEXT_BYTES
+        {
+            return Err("Set references exceed 256 KiB. Load only the relevant tracks.".into());
+        }
         self.files.push(SetFile {
             filename: path
                 .file_name()
